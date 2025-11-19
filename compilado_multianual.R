@@ -32,17 +32,15 @@ detectar_vars_seguro <- function(df, anio) {
 }
 
 # =====================================================
-# FUNCIÓN PARA PROCESAR UN AÑO DE ENIGH
+# FUNCIÓN PRINCIPAL: PROCESAR UN AÑO DE ENIGH
 # =====================================================
 procesar_enigh <- function(anio, base_path) {
   path <- file.path(base_path, paste0("enigh_", anio))
   
   if (!dir.exists(path)) {
-    warning("❌ No existe carpeta para ", anio)
+    warning("No existe carpeta para ", anio)
     return(NULL)
   }
-  
-  message("\n Procesando ENIGH ", anio, " en ", path)
   
   archivos <- list.files(path, full.names = TRUE)
   
@@ -50,10 +48,7 @@ procesar_enigh <- function(anio, base_path) {
   leer_csv_seguro <- function(patron) {
     archivo <- archivos[str_detect(tolower(archivos), patron)][1]
     if (is.na(archivo)) return(NULL)
-    tryCatch(read_csv(archivo, show_col_types = FALSE), error = function(e) {
-      warning("Error leyendo ", archivo, ": ", e$message)
-      return(NULL)
-    })
+    tryCatch(read_csv(archivo, show_col_types = FALSE), error = function(e) NULL)
   }
   
   concentrado <- leer_csv_seguro("concentrado")
@@ -62,7 +57,6 @@ procesar_enigh <- function(anio, base_path) {
   hogares     <- leer_csv_seguro("hogar")
   
   if (all(sapply(list(concentrado, poblacion, gastos, hogares), is.null))) {
-    warning("⚠️ No se pudo leer ningún archivo en ", path)
     return(NULL)
   }
   
@@ -114,15 +108,7 @@ procesar_enigh <- function(anio, base_path) {
   # 4. SEGURO MÉDICO - CON DETECCIÓN ROBUSTA
   # =====================================================
   vars_seg <- detectar_vars_seguro(poblacion, anio)
-  
-  message("Variables de seguro detectadas para ", anio, ":")
-  message("  IMSS: ", ifelse(is.na(vars_seg$imss), "NO ENCONTRADA", vars_seg$imss))
-  message("  ISSSTE: ", ifelse(is.na(vars_seg$issste), "NO ENCONTRADA", vars_seg$issste))
-  message("  PEMEX: ", ifelse(is.na(vars_seg$pemex), "NO ENCONTRADA", vars_seg$pemex))
-  message("  Privado: ", ifelse(is.na(vars_seg$privado), "NO ENCONTRADA", vars_seg$privado))
-  message("  Seguro Popular: ", ifelse(is.na(vars_seg$segpop), "NO ENCONTRADA", vars_seg$segpop))
-  message("  INSABI: ", ifelse(is.na(vars_seg$insabi), "NO ENCONTRADA", vars_seg$insabi))
-  
+
   seguro <- poblacion %>%
     mutate(
       tiene_imss = if (!is.na(vars_seg$imss)) {
@@ -244,85 +230,20 @@ procesar_enigh <- function(anio, base_path) {
       ingreso_adulto_equiv = ingreso_mensual / adultos_equivalentes
     ) %>%
     select(anio, everything())
-  
-  message(paste("ENIGH", anio, "procesado: ", nrow(compilado), " observaciones"))
+
   return(compilado)
 }
+# =====================================================
+# PROCESAMIENTO MULTIANUAL
+# =====================================================
 anios_serie <- c(2008, 2010, 2012, 2014, 2016, 2018, 2020, 2022)
 
 compilado_total <- map_dfr(anios_serie, function(a) {
   resultado <- procesar_enigh(a, base_path)
-  if (is.null(resultado)) {
-    message("⚠️ ", a, " retornó NULL - saltando")
-    return(tibble())
-  }
+  if (is.null(resultado)) return(tibble())
   return(resultado)
 })
-  datos_anio <- data %>% filter(anio == anio_sel)
-  
-  calcular_moda_num <- function(x) {
-    x_clean <- x[!is.na(x)]
-    if(length(x_clean) == 0) return(NA)
-    uniq_vals <- unique(x_clean)
-    tab_vals <- tabulate(match(x_clean, uniq_vals))
-    uniq_vals[which.max(tab_vals)]
-  }
-  
-  moda_seguro <- datos_anio %>%
-    count(tipo_seguro) %>%
-    slice_max(n, n = 1) %>%
-    pull(tipo_seguro)
-  
-  stats <- datos_anio %>%
-    summarise(
-      anio = anio_sel,
-      # Gasto salud
-      salud_media = round(mean(gasto_salud_adulto_equiv, na.rm = TRUE), 2),
-      salud_mediana = round(median(gasto_salud_adulto_equiv, na.rm = TRUE), 2),
-      salud_moda = round(calcular_moda_num(gasto_salud_adulto_equiv), 2),
-      salud_sd = round(sd(gasto_salud_adulto_equiv, na.rm = TRUE), 2),
-      salud_var = round(var(gasto_salud_adulto_equiv, na.rm = TRUE), 2),
-      
-      # Gasto medicamentos
-      med_media = round(mean(gasto_medicamentos_adulto_equiv, na.rm = TRUE), 2),
-      med_mediana = round(median(gasto_medicamentos_adulto_equiv, na.rm = TRUE), 2),
-      med_moda = round(calcular_moda_num(gasto_medicamentos_adulto_equiv), 2),
-      med_sd = round(sd(gasto_medicamentos_adulto_equiv, na.rm = TRUE), 2),
-      med_var = round(var(gasto_medicamentos_adulto_equiv, na.rm = TRUE), 2),
-      
-      # Ingreso
-      ing_media = round(mean(ingreso_adulto_equiv, na.rm = TRUE), 2),
-      ing_mediana = round(median(ingreso_adulto_equiv, na.rm = TRUE), 2),
-      ing_moda = round(calcular_moda_num(ingreso_adulto_equiv), 2),
-      ing_sd = round(sd(ingreso_adulto_equiv, na.rm = TRUE), 2),
-      ing_var = round(var(ingreso_adulto_equiv, na.rm = TRUE), 2),
-      
-      n_hogares = n()
-    )
-  
-  stats$seguro_moda <- moda_seguro[1]
-  return(stats)
-}
 
-estadisticas_por_anio <- map_dfr(unique(compilado_total$anio), 
-                                 ~calcular_estadisticas_anio(compilado_total, .x))
-
-write.csv(estadisticas_por_anio, "estadisticas_por_anio.csv", row.names = FALSE)
-
-# =====================================================
-# RESUMEN POR SEGURO Y AÑO
-# =====================================================
-
-resumen_seguro_anio <- compilado_total %>%
-  group_by(anio, tipo_seguro) %>%
-  summarise(
-    n_hogares = n(),
-    gasto_salud_promedio = round(mean(gasto_salud_adulto_equiv, na.rm = TRUE), 2),
-    gasto_medicamentos_promedio = round(mean(gasto_medicamentos_adulto_equiv, na.rm = TRUE), 2),
-    ingreso_promedio = round(mean(ingreso_adulto_equiv, na.rm = TRUE), 2),
-    .groups = 'drop'
-  ) %>%
-  arrange(anio, desc(n_hogares))
-
-write.csv(resumen_seguro_anio, "resumen_seguro_por_anio.csv", row.names = FALSE)
+# Guardar datos compilados
+write_csv(compilado_total, "compilado_total_2008_2022.csv")
 
