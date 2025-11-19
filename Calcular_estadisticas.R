@@ -5,10 +5,6 @@ library(tidyverse)
 # =====================================================
 compilado_total <- read_csv("compilado_total_2008_2022.csv", show_col_types = FALSE)
 
-message("\n✅ Datos cargados:")
-message("   Dimensiones: ", nrow(compilado_total), " observaciones × ", ncol(compilado_total), " variables")
-message("   Años: ", paste(unique(compilado_total$anio), collapse = ", "))
-
 # =====================================================
 # FUNCIÓN AUXILIAR: CALCULAR MODA
 # =====================================================
@@ -21,12 +17,8 @@ calcular_moda_num <- function(x) {
 }
 
 # =====================================================
-# 1. ESTADÍSTICAS POR AÑO (sin moda de seguro)
+# 1. ESTADÍSTICAS POR AÑO
 # =====================================================
-message("\n", strrep("═", 60))
-message("CALCULANDO ESTADÍSTICAS POR AÑO")
-message(strrep("═", 60))
-
 estadisticas_por_anio <- compilado_total %>%
   group_by(anio) %>%
   summarise(
@@ -67,20 +59,11 @@ estadisticas_por_anio <- compilado_total %>%
     .groups = 'drop'
   )
 
-message("\n✅ Estadísticas por año calculadas")
-print(estadisticas_por_anio)
-
-# Guardar
 write_csv(estadisticas_por_anio, "estadisticas_por_anio.csv")
-message("✅ Guardado: estadisticas_por_anio.csv")
 
 # =====================================================
-# 2. COBERTURA MÉDICA: CANTIDAD DE HOGARES POR TIPO DE SEGURO Y AÑO
+# 2. COBERTURA MÉDICA POR TIPO DE SEGURO Y AÑO
 # =====================================================
-message("\n", strrep("═", 60))
-message("COBERTURA MÉDICA POR TIPO DE SEGURO Y AÑO")
-message(strrep("═", 60))
-
 cobertura_medica <- compilado_total %>%
   group_by(anio, tipo_seguro) %>%
   summarise(
@@ -94,20 +77,11 @@ cobertura_medica <- compilado_total %>%
   ) %>%
   arrange(anio)
 
-message("\n✅ Cobertura médica calculada")
-print(cobertura_medica)
-
-# Guardar
 write_csv(cobertura_medica, "cobertura_medica_por_anio.csv")
-message("✅ Guardado: cobertura_medica_por_anio.csv")
 
 # =====================================================
-# 3. COBERTURA MÉDICA CON PROPORCIONES
+# 3. COBERTURA MÉDICA CON PROPORCIONES (%)
 # =====================================================
-message("\n", strrep("═", 60))
-message("COBERTURA MÉDICA CON PROPORCIONES (%)")
-message(strrep("═", 60))
-
 cobertura_proporciones <- compilado_total %>%
   group_by(anio, tipo_seguro) %>%
   summarise(
@@ -126,20 +100,11 @@ cobertura_proporciones <- compilado_total %>%
   ) %>%
   arrange(anio)
 
-message("\n✅ Cobertura con proporciones calculada")
-print(cobertura_proporciones)
-
-# Guardar
 write_csv(cobertura_proporciones, "cobertura_medica_proporciones.csv")
-message("✅ Guardado: cobertura_medica_proporciones.csv")
 
 # =====================================================
 # 4. ESTADÍSTICAS POR TIPO DE SEGURO Y AÑO
 # =====================================================
-message("\n", strrep("═", 60))
-message("ESTADÍSTICAS POR SEGURO Y AÑO")
-message(strrep("═", 60))
-
 resumen_seguro_anio <- compilado_total %>%
   group_by(anio, tipo_seguro) %>%
   summarise(
@@ -161,20 +126,11 @@ resumen_seguro_anio <- compilado_total %>%
   ) %>%
   arrange(anio, desc(n_hogares))
 
-message("\n✅ Estadísticas por seguro y año calculadas")
-print(resumen_seguro_anio)
-
-# Guardar
 write_csv(resumen_seguro_anio, "resumen_seguro_por_anio.csv")
-message("✅ Guardado: resumen_seguro_por_anio.csv")
 
 # =====================================================
-# 5. ESTADÍSTICAS POR TIPO DE SEGURO (AGREGADO)
+# 5. ESTADÍSTICAS AGREGADAS POR TIPO DE SEGURO
 # =====================================================
-message("\n", strrep("═", 60))
-message("ESTADÍSTICAS AGREGADAS POR TIPO DE SEGURO (TODOS LOS AÑOS)")
-message(strrep("═", 60))
-
 resumen_seguro_total <- compilado_total %>%
   group_by(tipo_seguro) %>%
   summarise(
@@ -198,20 +154,11 @@ resumen_seguro_total <- compilado_total %>%
   ) %>%
   arrange(desc(n_hogares))
 
-message("\n✅ Estadísticas agregadas calculadas")
-print(resumen_seguro_total)
-
-# Guardar
 write_csv(resumen_seguro_total, "resumen_seguro_total.csv")
-message("✅ Guardado: resumen_seguro_total.csv")
 
 # =====================================================
-# 6. EVOLUCIÓN TEMPORAL DEL GASTO (para visualización)
+# 6. EVOLUCIÓN TEMPORAL DEL GASTO
 # =====================================================
-message("\n", strrep("═", 60))
-message("EVOLUCIÓN TEMPORAL DEL GASTO POR SEGURO")
-message(strrep("═", 60))
-
 evolucion_temporal <- compilado_total %>%
   group_by(anio, tipo_seguro) %>%
   summarise(
@@ -223,29 +170,4 @@ evolucion_temporal <- compilado_total %>%
     .groups = 'drop'
   )
 
-message("\n✅ Evolución temporal calculada")
-print(evolucion_temporal %>% head(20))
-
-# Guardar
 write_csv(evolucion_temporal, "evolucion_temporal_gasto.csv")
-message("✅ Guardado: evolucion_temporal_gasto.csv")
-
-# =====================================================
-# RESUMEN FINAL
-# =====================================================
-message("\n", strrep("█", 60))
-message("█  PROCESAMIENTO COMPLETADO                              █")
-message(strrep("█", 60))
-
-message("\n Archivos generados:")
-message("   1. estadisticas_por_anio.csv          - Estadísticas por año (sin seguro)")
-message("   2. cobertura_medica_por_anio.csv      - Conteos de hogares por seguro")
-message("   3. cobertura_medica_proporciones.csv  - Idem con proporciones %")
-message("   4. resumen_seguro_por_anio.csv        - Por seguro y año (gasto/ingreso)")
-message("   5. resumen_seguro_total.csv           - Agregado por seguro")
-message("   6. evolucion_temporal_gasto.csv       - Series temporales")
-
-message("\n Resumen de datos:")
-message("   Total observaciones: ", nrow(compilado_total))
-message("   Años cubiertos: ", paste(unique(compilado_total$anio), collapse = ", "))
-message("   Tipos de seguro: ", paste(unique(compilado_total$tipo_seguro), collapse = ", "))
